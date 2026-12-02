@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="mb-4">
+    <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill px-3 py-2 mb-3">Análise de linguagem natural</span>
+    <h1 class="display-6 fw-bold">{{ grafico_titulo }}</h1>
+</div>
+
+<div class="card p-3 p-md-4">
+    {{ grafico_html|safe }}
+</div>
+{% endblock %}

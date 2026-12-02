@@ -321,7 +321,19 @@ def abrir_grafico(request, nome_arquivo):
         conteudo = caminho.read_text(encoding='utf-8')
     except UnicodeDecodeError:
         conteudo = caminho.read_text(encoding='latin-1')
-    return HttpResponse(conteudo, content_type='text/html')
+
+    corpo = re.search(r'<body[^>]*>(.*)</body>', conteudo, flags=re.IGNORECASE | re.DOTALL)
+    grafico_html = corpo.group(1) if corpo else conteudo
+
+    titulos = {
+        'questao1_vader.html': 'Questão 1 — Análise de sentimentos com VADER',
+        'questao2_bag_of_words.html': 'Questão 2 — Bag of Words',
+        'questao3_tfidf.html': 'Questão 3 — TF-IDF',
+    }
+    return render(request, 'core/grafico.html', {
+        'grafico_titulo': titulos.get(nome_arquivo, 'Gráfico da análise'),
+        'grafico_html': grafico_html,
+    })
 
 
 def questao1_vader(request):
