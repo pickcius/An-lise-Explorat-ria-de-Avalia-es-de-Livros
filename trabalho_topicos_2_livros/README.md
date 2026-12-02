@@ -1,62 +1,108 @@
 # Análise Exploratória de Avaliações de Livros
 
-Projeto Django existente com um pipeline acadêmico independente de PLN em `main.py`.
+Projeto Django para análise exploratória e Processamento de Linguagem Natural de avaliações da Amazon.
 
-## Base utilizada
+## Objetivo
 
-O projeto contém o arquivo real `books-15k.csv`. Ele possui as seguintes colunas principais:
+A aplicação mantém o painel Django existente e incorpora três análises de PLN:
 
-- `Id`: identificador da avaliação
-- `Title`: título do livro
-- `Price`: preço
-- `User_id`: identificador do usuário
-- `profileName`: nome do perfil
-- `review/helpfulness`: utilidade da avaliação
-- `review/score`: nota original
-- `review/time`: timestamp da avaliação
-- `review/summary`: resumo
-- `review/text`: texto completo da avaliação
+1. Análise de sentimentos com VADER.
+2. Representação textual com Bag of Words.
+3. Representação textual com TF-IDF.
 
-A coluna usada como texto é `review/text` e a coluna usada como nota é `review/score`.
+## Tecnologias
 
-## Execução
+- Python
+- Django
+- Pandas e NumPy
+- NLTK/VADER
+- Scikit-learn
+- Plotly
+- WordCloud
 
-Instale as dependências e execute o programa diretamente, sem criar ou ativar um ambiente virtual:
+## Estrutura principal
 
-```powershell
-pip install -r requirements.txt
-python main.py
+```text
+trabalho_topicos_2_livros/
+├── analise_exploratoria_de_avaliacoes_de_livros2/
+├── core/
+├── templates/
+├── dados/
+├── graficos/
+├── books-15k.csv
+├── db.sqlite3
+├── manage.py
+├── main.py
+├── requirements.txt
+└── README.md
 ```
 
-Caso `python` não esteja configurado no Windows, utilize o executável Python instalado no sistema.
+A base disponível no projeto é `books-15k.csv`. Ela contém 15.000 avaliações. As colunas relevantes são `review/text` para o texto e `review/score` para a nota.
 
-## Técnica de classificação
+## Classificação
 
-A coluna `classificacao` é criada pelas regras:
+- Nota 1 ou 2: `Ruim`
+- Nota 3: `Neutro`
+- Nota 4 ou 5: `Bom`
 
-- notas 1 ou 2: `Ruim`
-- nota 3: `Neutro`
-- notas 4 ou 5: `Bom`
+## Questões implementadas
 
-## Arquivos gerados
+### Questão 1 — VADER
 
-### Dados
+O pipeline calcula `neg`, `neu`, `pos` e `compound`, preservando o identificador, texto, score e classificação.
 
-- `dados/dados_preparados.csv`
-- `dados/dados_vader.csv`
-- `dados/dados_bag_of_words.csv`
-- `dados/dados_tfidf.csv`
+Arquivo: `dados/dados_vader.csv`.
 
-### Gráficos interativos
+### Questão 2 — Bag of Words
+
+O texto é limpo, tokenizado e vetorizado com `CountVectorizer`. A matriz preserva identificação, score e classificação.
+
+Arquivo: `dados/dados_bag_of_words.csv`.
+
+### Questão 3 — TF-IDF
+
+Os textos são vetorizados com `TfidfVectorizer`, mantendo o alinhamento das linhas e dos metadados.
+
+Arquivo: `dados/dados_tfidf.csv`.
+
+## Gráficos HTML
 
 - `graficos/questao1_vader.html`
 - `graficos/questao2_bag_of_words.html`
 - `graficos/questao3_tfidf.html`
 
-## Configuração e limitações
+## Configuração do ambiente virtual
 
-- Bag of Words e TF-IDF usam `CountVectorizer` e `TfidfVectorizer` do scikit-learn.
-- Os textos são convertidos para minúsculas e limpos por meio de expressão regular.
-- Foram configuradas stopwords em inglês, pois a base predominante é em inglês.
-- VADER é aplicado diretamente ao texto original. Não houve tradução automática.
-- Para controlar memória e tamanho dos artefatos, o vocabulário é limitado às 1.000 palavras mais frequentes entre os documentos (`max_features=1000`) e termos com ocorrência mínima em dois documentos (`min_df=2`). Essa configuração é aplicada igualmente ao Bag of Words e ao TF-IDF.
+No Windows:
+
+```powershell
+python -m venv venv
+venv\Scripts\activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+## Executar o pipeline PLN
+
+Na raiz do projeto Django:
+
+```powershell
+python main.py
+```
+
+## Executar o Django
+
+Na raiz do projeto Django:
+
+```powershell
+python manage.py migrate
+python manage.py runserver
+```
+
+A aplicação fica disponível em `http://127.0.0.1:8000/`.
+
+## Limitação do vocabulário
+
+Para evitar matrizes densas excessivas, Bag of Words e TF-IDF usam `max_features=1000` e `min_df=2`. Essa configuração limita explicitamente o vocabulário; não descarrega registros silenciosamente.
+
+O VADER é mais adequado ao inglês. O dataset disponível está predominantemente em inglês, portanto não foi realizada tradução automática dos textos.

@@ -151,8 +151,6 @@ def executar_vader(df, texto_coluna, score_coluna, idioma):
     vader.to_csv(saida, index=False, encoding="utf-8")
 
     cores = {"Negativo": "#ef4444", "Neutro": "#a3a3a3", "Positivo": "#22c55e"}
-    cores_classificacao = {"Ruim": "#ef4444", "Neutro": "#a3a3a3", "Bom": "#22c55e"}
-
     fig = make_subplots(
         rows=2, cols=2,
         subplot_titles=("Distribuição pelo VADER", "Sentimento por classificação Amazon", "Distribuição de compound", "Índices médios por classificação")
@@ -206,16 +204,6 @@ def adicionar_matriz_csv(df, matriz, vocabulario, nome_arquivo):
     return matriz, matriz_df
 
 
-def obter_stopwords(df, idioma):
-    if idioma == "português":
-        try:
-            from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
-            return "english"
-        except Exception:
-            return None
-    return "english"
-
-
 def executar_bag_of_words(df, texto_coluna):
     print("Executando a questão 2 — Bag of Words...")
     vectorizer = CountVectorizer(
@@ -237,11 +225,18 @@ def executar_bag_of_words(df, texto_coluna):
 
     cores = {"Ruim": "#ef4444", "Neutro": "#a3a3a3", "Bom": "#22c55e"}
     termos = top["palavra"].head(12).tolist()
-    frequencia_por_classe = []
     for classificacao, cor in cores.items():
-        indices = df["classificacao"].eq(classificacao).to_numpy()
-        valores = matriz_df.loc[indices, termos].sum(axis=0).values if len(indices) else np.zeros(len(termos))
-        fig.add_trace(go.Bar(x=termos, y=valores, name=classificacao, marker_color=cor), row=1, col=2)
+        indices = df["classificacao"].eq(classificacao).to_numpy(dtype=bool)
+        if bool(indices.any()):
+            valores = matriz_df.loc[indices, termos].sum(axis=0).to_numpy(dtype=float)
+        else:
+            valores = np.zeros(len(termos), dtype=float)
+        fig.add_trace(go.Bar(
+            x=list(termos),
+            y=list(valores),
+            name=classificacao,
+            marker_color=cor,
+        ), row=1, col=2)
 
     fig.update_layout(title="Questão 2 — Bag of Words", template="plotly_white", barmode="group", height=650)
     fig.update_xaxes(title_text="Frequência", row=1, col=1)
