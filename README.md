@@ -1,16 +1,55 @@
-# Análise Exploratória de Avaliações de Livros
+# Análise de Avaliações de Livros da Amazon
 
-Projeto Django para análise exploratória e Processamento de Linguagem Natural de avaliações da Amazon.
+Projeto acadêmico em Python e Django para analisar avaliações de livros da Amazon utilizando Processamento de Linguagem Natural (PLN).
 
-## Objetivo
+## O que o projeto faz
 
-A aplicação mantém o painel Django existente e incorpora três análises de PLN:
+A aplicação utiliza a base `trabalho_topicos_2_livros/books-15k.csv` e apresenta as seguintes análises:
 
-1. Análise de sentimentos com VADER.
-2. Representação textual com Bag of Words.
-3. Representação textual com TF-IDF.
+1. **Questão 1 — VADER:** calcula os sentimentos negativo, neutro, positivo e composto das avaliações.
+2. **Questão 2 — Bag of Words:** transforma os textos em uma matriz com a frequência de cada palavra.
+3. **Questão 3 — TF-IDF:** utiliza `TfidfVectorizer` para calcular os pesos TF-IDF das palavras.
 
-## Tecnologias
+As notas originais das avaliações são agrupadas em:
+
+- Notas 1 e 2: **Ruim**
+- Nota 3: **Neutro**
+- Notas 4 e 5: **Bom**
+
+## Como o projeto está organizado
+
+Os arquivos principais do projeto estão em `trabalho_topicos_2_livros/`:
+
+- `main.py`: executa o processamento das três questões.
+- `manage.py`: inicia e gerencia o projeto Django.
+- `dados/`: contém os CSVs gerados pelas análises.
+- `graficos/`: contém os gráficos interativos em HTML produzidos pelo Plotly.
+- `core/`: contém views, URLs e templates da aplicação Django.
+- `requirements.txt`: lista as dependências necessárias.
+
+Arquivos gerados:
+
+- `dados/dados_vader.csv`
+- `dados/dados_bag_of_words.csv`
+- `dados/dados_tfidf.csv`
+- `graficos/questao1_vader.html`
+- `graficos/questao2_bag_of_words.html`
+- `graficos/questao3_tfidf.html`
+
+## Como funciona
+
+O pipeline principal em `main.py`:
+
+1. Carrega o arquivo de avaliações.
+2. Limpa e prepara os textos.
+3. Remove duplicatas e avaliações sem texto.
+4. Preserva o identificador, o score e a classificação de cada avaliação.
+5. Executa VADER, Bag of Words e TF-IDF.
+6. Salva os CSVs e gera os gráficos HTML.
+
+No TF-IDF, cada linha representa uma avaliação e cada coluna representa uma palavra. Os valores armazenados são os pesos TF-IDF calculados pelo Scikit-learn. O vocabulário é limitado a 1.000 termos com `max_features=1000`.
+
+## Tecnologias utilizadas
 
 - Python
 - Django
@@ -20,60 +59,9 @@ A aplicação mantém o painel Django existente e incorpora três análises de P
 - Plotly
 - WordCloud
 
-## Estrutura principal
+## Instalação
 
-```text
-trabalho_topicos_2_livros/
-├── analise_exploratoria_de_avaliacoes_de_livros2/
-├── core/
-├── templates/
-├── dados/
-├── graficos/
-├── books-15k.csv
-├── db.sqlite3
-├── manage.py
-├── main.py
-├── requirements.txt
-└── README.md
-```
-
-A base original disponível no projeto é `books-15k.csv` e permanece na raiz do projeto Django. Ela contém 15.000 avaliações. As colunas relevantes são `review/text` para o texto e `review/score` para a nota. Somente os CSV preparados e derivados ficam em `dados/`.
-
-## Classificação
-
-- Nota 1 ou 2: `Ruim`
-- Nota 3: `Neutro`
-- Nota 4 ou 5: `Bom`
-
-## Questões implementadas
-
-### Questão 1 — VADER
-
-O pipeline calcula `neg`, `neu`, `pos` e `compound`, preservando o identificador, texto, score e classificação.
-
-Arquivo: `dados/dados_vader.csv`.
-
-### Questão 2 — Bag of Words
-
-O texto é limpo, tokenizado e vetorizado com `CountVectorizer`. A matriz preserva identificação, score e classificação.
-
-Arquivo: `dados/dados_bag_of_words.csv`.
-
-### Questão 3 — TF-IDF
-
-Os textos são vetorizados com `TfidfVectorizer`, mantendo o alinhamento das linhas e dos metadados.
-
-Arquivo: `dados/dados_tfidf.csv`.
-
-## Gráficos HTML
-
-- `graficos/questao1_vader.html`
-- `graficos/questao2_bag_of_words.html`
-- `graficos/questao3_tfidf.html`
-
-## Configuração do ambiente virtual
-
-No Windows:
+Na pasta `trabalho_topicos_2_livros`, crie e ative o ambiente virtual:
 
 ```powershell
 python -m venv venv
@@ -82,39 +70,29 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-## Executar o pipeline PLN
-
-Na raiz do projeto Django:
+## Executar o processamento
 
 ```powershell
 python main.py
 ```
 
-## Executar o Django
+Esse comando gera ou atualiza os CSVs em `dados/` e os gráficos em `graficos/`.
 
-Na raiz do projeto Django:
+## Executar o projeto Django
 
 ```powershell
-python manage.py migrate
-python manage.py runserver
+python manage.py runserver 8080
 ```
 
-A aplicação fica disponível em `http://127.0.0.1:8000/`.
+Acesse:
 
-## Limitação do vocabulário
+- Página inicial: `http://127.0.0.1:8080/`
+- Questão 1 — VADER: `http://127.0.0.1:8080/questao/1-vader/`
+- Questão 2 — Bag of Words: `http://127.0.0.1:8080/questao/2-bag-of-words/`
+- Questão 3 — TF-IDF: `http://127.0.0.1:8080/questao/3-tfidf/`
 
-Para evitar matrizes densas excessivas, Bag of Words e TF-IDF usam `max_features=1000` e `min_df=2`. Essa configuração limita explicitamente o vocabulário; não descarrega registros silenciosamente.
+A aplicação utiliza os arquivos HTML da pasta `graficos/` para mostrar os gráficos das três questões.
 
-O VADER é mais adequado ao inglês. O dataset disponível está predominantemente em inglês, portanto não foi realizada tradução automática dos textos.
+## Estado atual
 
-## Organização dos Templates
-
-O arquivo `templates/base.html` é o layout compartilhado do projeto. Os HTML específicos ficam em `core/templates/core/` porque pertencem ao aplicativo Django `core`. Eles devem continuar separados, pois apresentam páginas diferentes e reutilizam o mesmo layout base.
-
-## Navegação
-
-A navegação entre as páginas é feita através de três botões principais:
-
-1. **Início**: Retorna à página principal do projeto.
-2. **Análises**: Direciona para a página com as análises de PLN.
-3. **Gráficos**: Leva à página com os gráficos das análises.
+O ambiente, as dependências e o banco de dados estão configurados. O pipeline gera os dados das três questões e a página TF-IDF está funcionando após a correção da conversão da matriz esparsa utilizada pelo gráfico.
