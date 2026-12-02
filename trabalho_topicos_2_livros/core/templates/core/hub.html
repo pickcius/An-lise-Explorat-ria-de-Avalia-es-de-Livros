@@ -8,8 +8,10 @@
         Acesse rapidamente os gráficos de exploração ou a análise de sentimento dos comentários.
     </p>
     <div class="d-flex justify-content-center flex-wrap gap-3">
-        <a href="{% url 'graficos' %}" class="btn btn-primary btn-lg px-4 py-3">Ver gráficos</a>
-        <a href="{% url 'sentimento' %}" class="btn btn-outline-warning btn-lg px-4 py-3">Análise de sentimento</a>
+        <a href="{% url 'questao1' %}" class="btn btn-danger btn-lg px-4 py-3">Questão 1 — VADER</a>
+        <a href="{% url 'questao2' %}" class="btn btn-primary btn-lg px-4 py-3">Questão 2 — Bag of Words</a>
+        <a href="{% url 'questao3' %}" class="btn btn-success btn-lg px-4 py-3">Questão 3 — TF-IDF</a>
+        <a href="{% url 'graficos' %}" class="btn btn-outline-warning btn-lg px-4 py-3">Análise exploratória</a>
     </div>
 </div>
 {% endblock %}

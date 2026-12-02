@@ -37,7 +37,7 @@ trabalho_topicos_2_livros/
 └── README.md
 ```
 
-A base disponível no projeto é `books-15k.csv`. Ela contém 15.000 avaliações. As colunas relevantes são `review/text` para o texto e `review/score` para a nota.
+A base original disponível no projeto é `books-15k.csv` e permanece na raiz do projeto Django. Ela contém 15.000 avaliações. As colunas relevantes são `review/text` para o texto e `review/score` para a nota. Somente os CSV preparados e derivados ficam em `dados/`.
 
 ## Classificação
 
@@ -106,3 +106,15 @@ A aplicação fica disponível em `http://127.0.0.1:8000/`.
 Para evitar matrizes densas excessivas, Bag of Words e TF-IDF usam `max_features=1000` e `min_df=2`. Essa configuração limita explicitamente o vocabulário; não descarrega registros silenciosamente.
 
 O VADER é mais adequado ao inglês. O dataset disponível está predominantemente em inglês, portanto não foi realizada tradução automática dos textos.
+
+## Organização dos Templates
+
+O arquivo `templates/base.html` é o layout compartilhado do projeto. Os HTML específicos ficam em `core/templates/core/` porque pertencem ao aplicativo Django `core`. Eles devem continuar separados, pois apresentam páginas diferentes e reutilizam o mesmo layout base.
+
+## Navegação
+
+A navegação entre as páginas é feita através de três botões principais:
+
+1. **Início**: Retorna à página principal do projeto.
+2. **Análises**: Direciona para a página com as análises de PLN.
+3. **Gráficos**: Leva à página com os gráficos das análises.

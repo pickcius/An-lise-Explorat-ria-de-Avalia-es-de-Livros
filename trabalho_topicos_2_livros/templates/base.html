@@ -195,11 +195,13 @@
 <body>
     <nav class="navbar navbar-expand-lg navbar-dark">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="/">Amazon Books</a>
-            <div class="d-flex gap-3 align-items-center">
-                <a class="nav-link" href="/">Hub</a>
-                <a class="nav-link" href="/graficos/">Gráficos</a>
-                <a class="nav-link" href="/sentimento/">Análise de Sentimento</a>
+            <a class="navbar-brand fw-bold" href="{% url 'home' %}">Amazon Books</a>
+            <div class="d-flex gap-3 align-items-center flex-wrap">
+                <a class="nav-link" href="{% url 'home' %}">Hub</a>
+                <a class="nav-link" href="{% url 'questao1' %}">Questão 1 — VADER</a>
+                <a class="nav-link" href="{% url 'questao2' %}">Questão 2 — Bag of Words</a>
+                <a class="nav-link" href="{% url 'questao3' %}">Questão 3 — TF-IDF</a>
+                <a class="nav-link" href="{% url 'graficos' %}">Exploratória</a>
             </div>
         </div>
     </nav>

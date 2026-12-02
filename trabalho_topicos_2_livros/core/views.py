@@ -7,6 +7,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from django.conf import settings
+from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from nltk.sentiment import SentimentIntensityAnalyzer
 from wordcloud import WordCloud
@@ -309,3 +310,27 @@ def sentimento(request):
     context['dataset_total'] = len(df)
     context['title'] = 'Análise de Sentimento'
     return render(request, 'core/sentimento.html', context)
+
+
+def abrir_grafico(request, nome_arquivo):
+    caminho = Path(settings.BASE_DIR) / 'graficos' / nome_arquivo
+    if not caminho.is_file():
+        raise Http404(f'Gráfico não encontrado: {nome_arquivo}')
+
+    try:
+        conteudo = caminho.read_text(encoding='utf-8')
+    except UnicodeDecodeError:
+        conteudo = caminho.read_text(encoding='latin-1')
+    return HttpResponse(conteudo, content_type='text/html')
+
+
+def questao1_vader(request):
+    return abrir_grafico(request, 'questao1_vader.html')
+
+
+def questao2_bag_of_words(request):
+    return abrir_grafico(request, 'questao2_bag_of_words.html')
+
+
+def questao3_tfidf(request):
+    return abrir_grafico(request, 'questao3_tfidf.html')
