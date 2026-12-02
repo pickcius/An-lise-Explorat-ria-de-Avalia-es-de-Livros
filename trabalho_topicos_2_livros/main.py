@@ -262,7 +262,7 @@ def executar_tfidf(df, texto_coluna):
     vocabulario = vectorizer.get_feature_names_out()
     matriz, matriz_df = adicionar_matriz_csv(df, matriz, vocabulario, "dados_tfidf.csv")
 
-    pesos = np.asarray(matriz.max(axis=0)).reshape(-1)
+    pesos = matriz.max(axis=0).toarray().ravel()
     top = pd.DataFrame({
         "palavra": list(vocabulario),
         "peso_maximo": [float(valor) for valor in pesos],
@@ -300,6 +300,7 @@ def executar_tfidf(df, texto_coluna):
     fig.update_xaxes(title_text="Palavra", row=1, col=2)
     fig.update_yaxes(title_text="Peso médio TF-IDF", row=1, col=2)
 
+    GRAPH_DIR.mkdir(parents=True, exist_ok=True)
     graficos = GRAPH_DIR / "questao3_tfidf.html"
     fig.write_html(graficos, include_plotlyjs="cdn", full_html=True)
     print("- Gráfico TF-IDF:", graficos)
