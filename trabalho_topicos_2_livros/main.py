@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import sys
+from collections import Counter
 
 import numpy as np
 import pandas as pd
@@ -125,52 +126,142 @@ def configurar_sentimento():
 
 
 def executar_vader(df, texto_coluna, score_coluna, idioma):
+    """Gera a matriz VADER numérica da questão 1."""
     print("Executando a questão 1 — VADER...")
     if idioma != "inglês":
-        print("AVISO: VADER é voltado ao inglês. Os resultados para outro idioma são indicativos e não foram traduzidos.")
+        print("AVISO: VADER é voltado ao inglês. Os resultados para outro idioma são indicativos.")
+
+    # Usa a base original, sem remover ou desalinhar avaliações.
+    df_original = pd.read_csv(DATASET_PATH, encoding="utf-8")
+    textos = df_original[texto_coluna].fillna("").astype(str)
+    scores = pd.to_numeric(df_original[score_coluna], errors="coerce")
+
+    rotulos = pd.cut(
+        scores,
+        bins=[0, 2, 3, 5],
+        labels=["ruim", "neutro", "bom"],
+        include_lowest=True,
+        right=True,
+    ).astype(str)
 
     analyzer = configurar_sentimento()
-    resultados = df[texto_coluna].fillna("").astype(str).map(analyzer.polarity_scores)
+    lexicon = {str(palavra).lower(): float(valor) for palavra, valor in analyzer.lexicon.items()}
 
-    vader = pd.DataFrame({
-        "avaliacao_id": df["avaliacao_id"],
-        "texto_avaliacao": df[texto_coluna],
-        "score": df[score_coluna],
-        "classificacao": df["classificacao"],
+    resultados = textos.map(analyzer.polarity_scores)
+    vader_geral = pd.DataFrame({
         "neg": [r["neg"] for r in resultados],
         "neu": [r["neu"] for r in resultados],
         "pos": [r["pos"] for r in resultados],
         "compound": [r["compound"] for r in resultados],
     })
 
-    vader["sentimento_vader"] = vader["compound"].map(
-        lambda valor: "Positivo" if valor >= 0.05 else ("Negativo" if valor <= -0.05 else "Neutro")
-    )
+    # Vocabulário formado somente por palavras que aparecem no léxico real do VADER.
+    frequencias = Counter()
+    tokens_por_avaliacao = []
+    for texto in textos:
+        tokens = re.findall(r"(?u)[a-záàâãéêíóôõúçü]+(?:'[a-záàâãéêíóôõúçü]+)?", texto.lower())
+        tokens_lexicos = [token for token in tokens if token in lexicon]
+        tokens_por_avaliacao.append(tokens_lexicos)
+        frequencias.update(set(tokens_lexicos))
 
-    saida = DATA_DIR / "dados_vader.csv"
+    vocabulario = [palavra for palavra, _ in frequencias.most_common(MAX_VOCABULARY)]
+    indice_vocabulario = {palavra: indice for indice, palavra in enumerate(vocabulario)}
+
+    # Matriz esparsa durante o processamento. Cada ocorrência soma a pontuação real da palavra no léxico.
+    linhas = []
+    colunas = []
+    valores = []
+    for linha, tokens in enumerate(tokens_por_avaliacao):
+        soma_por_coluna = Counter()
+        for token in tokens:
+            if token in indice_vocabulario:
+                soma_por_coluna[token] += lexicon[token]
+        for token, valor in soma_por_coluna.items():
+            linhas.append(linha)
+            colunas.append(indice_vocabulario[token])
+            valores.append(float(valor))
+
+    try:
+        from scipy.sparse import csr_matrix
+        matriz_esparsa = csr_matrix(
+            (valores, (linhas, colunas)),
+            shape=(len(df_original), len(vocabulario)),
+            dtype=np.float32,
+        )
+        matriz_palavras = pd.DataFrame(
+            matriz_esparsa.toarray(),
+            columns=vocabulario,
+            index=df_original.index,
+        )
+    except ImportError:
+        matriz_palavras = pd.DataFrame(0.0, index=df_original.index, columns=vocabulario)
+        for linha, tokens in enumerate(tokens_por_avaliacao):
+            soma_por_coluna = Counter()
+            for token in tokens:
+                if token in indice_vocabulario:
+                    soma_por_coluna[token] += lexicon[token]
+            for token, valor in soma_por_coluna.items():
+                matriz_palavras.iloc[linha, indice_vocabulario[token]] = float(valor)
+
+    identificador = df_original["Id"] if "Id" in df_original.columns else pd.Series(range(1, len(df_original) + 1), name="Id")
+    vader = pd.concat([
+        identificador.rename("Id").reset_index(drop=True),
+        scores.rename("score").reset_index(drop=True),
+        rotulos.rename("rotulo").reset_index(drop=True),
+        vader_geral.reset_index(drop=True),
+        matriz_palavras.reset_index(drop=True),
+    ], axis=1)
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    saida = DATA_DIR / "1_vader_sentimentos.csv"
     vader.to_csv(saida, index=False, encoding="utf-8")
 
-    cores = {"Negativo": "#ef4444", "Neutro": "#a3a3a3", "Positivo": "#22c55e"}
+    # Remove a saída antiga para não manter uma versão paralela do mesmo resultado.
+    saida_antiga = DATA_DIR / "dados_vader.csv"
+    if saida_antiga.exists():
+        saida_antiga.unlink()
+
+    vader_num = vader[["neg", "neu", "pos", "compound"]].copy()
+    vader_num["sentimento_vader_num"] = vader_num["compound"].map(
+        lambda valor: 1 if valor >= 0.05 else (-1 if valor <= -0.05 else 0)
+    )
+
+    cores = {-1: "#ef4444", 0: "#a3a3a3", 1: "#22c55e"}
+    nomes = {-1: "Negativo", 0: "Neutro", 1: "Positivo"}
     fig = make_subplots(
         rows=2, cols=2,
         subplot_titles=("Distribuição pelo VADER", "Sentimento por classificação Amazon", "Distribuição de compound", "Índices médios por classificação")
     )
 
-    counts = vader["sentimento_vader"].value_counts().reindex(["Negativo", "Neutro", "Positivo"], fill_value=0)
-    fig.add_trace(go.Bar(x=counts.index, y=counts.values, marker_color=[cores[v] for v in counts.index], name="Quantidade"), row=1, col=1)
+    counts = vader_num["sentimento_vader_num"].value_counts().reindex([-1, 0, 1], fill_value=0)
+    fig.add_trace(go.Bar(x=[nomes[v] for v in counts.index], y=counts.values,
+                         marker_color=[cores[v] for v in counts.index], name="Quantidade"), row=1, col=1)
 
-    cruzado = pd.crosstab(vader["classificacao"], vader["sentimento_vader"])
-    for sentimento in ["Negativo", "Neutro", "Positivo"]:
-        if sentimento in cruzado:
-            fig.add_trace(go.Bar(x=cruzado.index, y=cruzado[sentimento], name=sentimento, marker_color=cores[sentimento]), row=1, col=2)
+    classificacao_num = pd.cut(scores, bins=[0, 2, 3, 5], labels=[-1, 0, 1], include_lowest=True, right=True).astype("Int64")
+    cruzado = pd.crosstab(classificacao_num, vader_num["sentimento_vader_num"])
+    for sentimento_num in [-1, 0, 1]:
+        if sentimento_num in cruzado:
+            fig.add_trace(go.Bar(
+                x=[nomes.get(int(v), str(v)) for v in cruzado.index],
+                y=cruzado[sentimento_num],
+                name=nomes[sentimento_num],
+                marker_color=cores[sentimento_num],
+            ), row=1, col=2)
 
-    fig.add_trace(go.Histogram(x=vader["compound"], nbinsx=40, marker_color="#3b82f6", name="compound", hovertemplate="Compound: %{x:.3f}<br>Quantidade: %{y}<extra></extra>"), row=2, col=1)
+    fig.add_trace(go.Histogram(x=vader_num["compound"], nbinsx=40, marker_color="#3b82f6", name="compound"), row=2, col=1)
 
-    medias = vader.groupby("classificacao")[["neg", "neu", "pos"]].mean()
-    for coluna, nome, cor in [("neg", "Negativo", cores["Negativo"]), ("neu", "Neutro", cores["Neutro"]), ("pos", "Positivo", cores["Positivo"])]:
-        fig.add_trace(go.Bar(x=medias.index, y=medias[coluna], name=f"Índice {nome}", marker_color=cor), row=2, col=2)
+    medias_aux = vader_num[["neg", "neu", "pos"]].copy()
+    medias_aux["classificacao_num"] = classificacao_num
+    medias = medias_aux.groupby("classificacao_num", observed=True)[["neg", "neu", "pos"]].mean()
+    for coluna, nome, cor in [("neg", "Negativo", cores[-1]), ("neu", "Neutro", cores[0]), ("pos", "Positivo", cores[1])]:
+        fig.add_trace(go.Bar(
+            x=[nomes.get(int(v), str(v)) for v in medias.index],
+            y=medias[coluna],
+            name=f"Índice {nome}",
+            marker_color=cor,
+        ), row=2, col=2)
 
-    fig.update_layout(title="Questão 1 — Análise de sentimentos com VADER", barmode="group", template="plotly_white", height=820, legend_title_text="Legenda")
+    fig.update_layout(title="Questão 1 — Análise de sentimentos com VADER", barmode="group", template="plotly_white", height=820)
     fig.update_xaxes(title_text="Sentimento", row=1, col=1)
     fig.update_yaxes(title_text="Quantidade", row=1, col=1)
     fig.update_xaxes(title_text="Classificação da nota", row=1, col=2)
@@ -183,7 +274,9 @@ def executar_vader(df, texto_coluna, score_coluna, idioma):
     GRAPH_DIR.mkdir(parents=True, exist_ok=True)
     graficos = GRAPH_DIR / "questao1_vader.html"
     fig.write_html(graficos, include_plotlyjs="cdn", full_html=True)
-    print("- CSV VADER:", saida)
+    print("- CSV VADER por palavra:", saida)
+    print("- Colunas numéricas VADER:", list(vader_geral.columns))
+    print("- Vocabulário VADER:", len(vocabulario), "palavras")
     print("- Gráfico VADER:", graficos)
 
 
@@ -309,7 +402,7 @@ def executar_tfidf(df, texto_coluna):
 def validar_arquivos():
     obrigatorios = [
         DATA_DIR / "dados_preparados.csv",
-        DATA_DIR / "dados_vader.csv",
+        DATA_DIR / "1_vader_sentimentos.csv",
         DATA_DIR / "dados_bag_of_words.csv",
         DATA_DIR / "dados_tfidf.csv",
         GRAPH_DIR / "questao1_vader.html",
